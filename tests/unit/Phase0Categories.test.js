@@ -1,12 +1,21 @@
 /**
  * Unit tests for Phase0Categories: tap to exclude/restore, continue, back.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import Phase0Categories from '../../src/components/Phase0Categories.vue';
 import { useGameEngine } from '../../src/composables/useGameEngine';
 import en from '../../src/i18n/en.json';
+
+// A real Bootstrap modal leaves a transition timer behind that can fire after the test environment is gone,
+// which fails the whole run as an unhandled error.
+vi.mock('../../src/bootstrap-js', () => ({
+  Modal: {
+    getOrCreateInstance: () => ({ show() {}, hide() {} }),
+    getInstance: () => ({ show() {}, hide() {} }),
+  },
+}));
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en } });
 
