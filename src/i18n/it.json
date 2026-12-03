@@ -6,7 +6,8 @@
         "sound_on": "Suono attivo",
         "sound_off": "Suono disattivo",
         "confirm_leave": "Uscire dalla partita? I progressi andranno persi.",
-        "switch_language": "Cambia lingua"
+        "switch_language": "Cambia lingua",
+        "confirm_replace": "Sostituire la partita in corso con quella del file?"
     },
     "menu": {
         "aria_label": "Menu",
@@ -52,7 +53,11 @@
         "subtitle": "Scopri il tuo corso di laurea ideale attraverso un torneo di scelte.",
         "data_source": "La lista include tutti i corsi di laurea di primo ciclo e a ciclo unico del {politoLink} e dell’{unitoLink}. Le lauree magistrali non sono incluse, perché l’app è pensata per gli studenti dell’ultimo anno delle superiori.",
         "data_academic_year": "La lista è aggiornata all'anno accademico 2026-27.",
-        "start": "Inizia il Viaggio"
+        "start": "Inizia il Viaggio",
+        "resume": "Riprendi la partita",
+        "export": "Salva la partita su file",
+        "import": "Carica una partita salvata",
+        "save_note": "I progressi restano in questo browser. Salva un file per conservarli o per spostarli su un altro dispositivo."
     },
     "rules": {
         "title": "Come si Gioca",
@@ -150,7 +155,8 @@
     "errors": {
         "keep_at_least_two": "Tieni almeno 2 corsi.",
         "something_wrong": "Qualcosa è andato storto. Prova a ricaricare la pagina.",
-        "refresh": "Ricarica la pagina"
+        "refresh": "Ricarica la pagina",
+        "import_failed": "Il file non contiene una partita che si possa caricare."
     },
     "universities": {
         "polito": "Politecnico di Torino",

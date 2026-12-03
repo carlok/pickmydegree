@@ -6,6 +6,11 @@ import { allDegrees } from '../data';
 const VALID_PHASES = ['welcome', 'rules', 'donate', 'categories', 'phase1', 'phase2', 'phase3-bracket', 'results'];
 // Phases in which a game is in progress: they need at least one surviving degree to make sense.
 const GAME_PHASES = ['categories', 'phase1', 'phase2', 'phase3-bracket'];
+// Screens a game can be left on and resumed to.
+const RESUMABLE_PHASES = [...GAME_PHASES, 'results'];
+
+/** Marks a saved-game file as ours. */
+const FILE_APP_ID = 'pick-my-degree';
 
 /** Bump when the saved shape changes incompatibly. Saves without `v` are the legacy full-object format. */
 const STATE_VERSION = 2;
@@ -23,7 +28,8 @@ const defaultState = () => ({
     currentMatch: null,
     round: 1,
     winner: null,
-    bracketTotal: 0
+    bracketTotal: 0,
+    resumePhase: null
 });
 
 // Singleton: shared state and store so all components see the same game state
@@ -47,7 +53,8 @@ function serialize(s) {
         currentMatch: matchRef(s.currentMatch),
         round: s.round,
         winner: s.winner ? s.winner.id : null,
-        bracketTotal: s.bracketTotal
+        bracketTotal: s.bracketTotal,
+        resumePhase: s.resumePhase
     };
 }
 
@@ -69,7 +76,7 @@ function hydrateEliminated(entry) {
     const base = hydrateDegree(entry);
     if (!base || typeof entry !== 'object' || typeof entry.round !== 'string') return null;
     const degree = { ...base, round: entry.round };
-    if (entry.eliminatedAtIndex != null) degree.eliminatedAtIndex = entry.eliminatedAtIndex;
+    if (Number.isInteger(entry.eliminatedAtIndex) && entry.eliminatedAtIndex >= 0) degree.eliminatedAtIndex = entry.eliminatedAtIndex;
     return degree;
 }
 
@@ -77,6 +84,24 @@ function hydrateMatch(entry) {
     const a = hydrateDegree(entry?.a);
     const b = hydrateDegree(entry?.b);
     return a && b ? { a, b } : null;
+}
+
+/** Saved numbers drive loops in the UI (bracket dots), so anything out of range falls back. */
+function intInRange(value, min, max, fallback) {
+    return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+}
+
+const uniqueById = (degrees) => [...new Map(degrees.map((d) => [d.id, d])).values()];
+
+/** The screen a saved game was left on; worked out from its contents for saves that didn't record it. */
+function resumePhaseFor(s) {
+    if (s.survivingDegrees.length === 0 && !s.winner) return null;
+    if (RESUMABLE_PHASES.includes(s.resumePhase)) return s.resumePhase;
+    if (s.winner) return 'results';
+    if (s.bracketTotal > 0) return 'phase3-bracket';
+    if (s.phase2TotalPairs > 0) return 'phase2';
+    if (s.eliminatedDegrees.some((d) => d.round === 'phase1')) return 'phase1';
+    return 'categories';
 }
 
 /** Returns a rebuilt state object or null if saved is invalid (so we don't apply it after refresh). */
@@ -87,20 +112,21 @@ function validateSavedState(saved) {
     if (!VALID_PHASES.includes(phase)) return null;
     if (!Array.isArray(saved.survivingDegrees)) return null;
     if (!Array.isArray(saved.eliminatedDegrees)) return null;
-    const list = (arr) => (Array.isArray(arr) ? arr.map(hydrateDegree).filter(Boolean) : []);
+    const list = (arr) => (Array.isArray(arr) ? uniqueById(arr.map(hydrateDegree).filter(Boolean)) : []);
     const matches = (arr) => (Array.isArray(arr) ? arr.map(hydrateMatch).filter(Boolean) : []);
     const restored = {
         phase,
         survivingDegrees: list(saved.survivingDegrees),
-        eliminatedDegrees: saved.eliminatedDegrees.map(hydrateEliminated).filter(Boolean),
+        eliminatedDegrees: uniqueById(saved.eliminatedDegrees.map(hydrateEliminated).filter(Boolean)),
         phase2Queue: matches(saved.phase2Queue),
-        phase2TotalPairs: typeof saved.phase2TotalPairs === 'number' ? saved.phase2TotalPairs : 0,
+        phase2TotalPairs: intInRange(saved.phase2TotalPairs, 0, allDegrees.length, 0),
         bracketQueue: matches(saved.bracketQueue),
         nextRoundQueue: list(saved.nextRoundQueue),
         currentMatch: hydrateMatch(saved.currentMatch),
-        round: typeof saved.round === 'number' ? saved.round : 1,
+        round: intInRange(saved.round, 1, 16, 1),
         winner: hydrateDegree(saved.winner),
-        bracketTotal: typeof saved.bracketTotal === 'number' ? saved.bracketTotal : 0
+        bracketTotal: intInRange(saved.bracketTotal, 2, allDegrees.length, 0),
+        resumePhase: RESUMABLE_PHASES.includes(saved.resumePhase) ? saved.resumePhase : null
     };
     if (GAME_PHASES.includes(phase) && restored.survivingDegrees.length === 0) return null;
     if (phase === 'results' && !restored.winner) return null;
@@ -156,19 +182,23 @@ export function useGameEngine() {
         nextPhase2Match();
     };
 
+    /** After loading a game screen: rebuild a missing match. False when there is still nothing to play. */
+    const settle = () => {
+        if (state.value.phase === 'phase2') repairPhase2State();
+        if (state.value.phase === 'phase3-bracket') repairBracketState();
+        const s = state.value;
+        if ((s.phase === 'phase2' || s.phase === 'phase3-bracket') && !s.currentMatch) return false;
+        return s.phase !== 'results' || !!s.winner;
+    };
+
     const init = () => {
         try {
             const saved = store.load();
             const validated = validateSavedState(saved);
             if (validated) {
                 state.value = validated;
-                if (validated.phase === 'phase2') repairPhase2State();
-                if (state.value.phase === 'phase3-bracket') repairBracketState();
-                // Still no match to play: the save is unusable, start clean rather than show a frozen screen.
-                const s = state.value;
-                if ((s.phase === 'phase2' || s.phase === 'phase3-bracket') && !s.currentMatch) {
-                    state.value = defaultState();
-                }
+                // Unusable save: start clean rather than show a frozen screen.
+                if (!settle()) state.value = defaultState();
             }
         } catch (_) {
             // If load or validate throws (e.g. corrupted data), keep default state so the app doesn't go blank
@@ -180,16 +210,58 @@ export function useGameEngine() {
         state.value = defaultState();
     };
 
-    const goToRules = () => {
-        state.value.phase = 'rules';
+    /** Switch to a screen outside the game, remembering the game screen being left. */
+    const leaveFor = (phase) => {
+        if (RESUMABLE_PHASES.includes(state.value.phase)) state.value.resumePhase = state.value.phase;
+        state.value.phase = phase;
     };
 
-    const goToWelcome = () => {
-        state.value.phase = 'welcome';
+    const goToRules = () => leaveFor('rules');
+    const goToWelcome = () => leaveFor('welcome');
+    const goToDonate = () => leaveFor('donate');
+
+    /** The screen "Resume" would return to, or null when there is no game to return to. */
+    const resumablePhase = () => resumePhaseFor(state.value);
+
+    const resumeGame = () => {
+        const target = resumablePhase();
+        if (!target) return false;
+        const before = { ...state.value };
+        state.value.phase = target;
+        state.value.resumePhase = null;
+        if (!settle()) {
+            state.value = before;
+            return false;
+        }
+        return true;
     };
 
-    const goToDonate = () => {
-        state.value.phase = 'donate';
+    // --- Saved-game file ---
+
+    /** Plain object to write to a file, or null when there is no game. Holds ids only, like the browser save. */
+    const exportGame = () => {
+        const target = resumablePhase();
+        if (!target) return null;
+        return {
+            app: FILE_APP_ID,
+            exportedAt: new Date().toISOString(),
+            game: { ...serialize(state.value), phase: 'welcome', resumePhase: target }
+        };
+    };
+
+    /** Replace the current game with one from a file and go to where it was left. A bad file changes nothing. */
+    const importGame = (data) => {
+        const failed = { success: false, messageKey: 'errors.import_failed' };
+        if (!data || data.app !== FILE_APP_ID || data.game?.v !== STATE_VERSION) return failed;
+        const restored = validateSavedState(data.game);
+        if (!restored || !resumePhaseFor(restored)) return failed;
+        const before = state.value;
+        state.value = restored;
+        if (!resumeGame()) {
+            state.value = before;
+            return failed;
+        }
+        return { success: true };
     };
 
     const startNewGame = () => {
@@ -447,6 +519,10 @@ export function useGameEngine() {
         goToRules,
         goToWelcome,
         goToDonate,
+        resumablePhase,
+        resumeGame,
+        exportGame,
+        importGame,
         startNewGame,
         removeCategory,
         completeCategories,

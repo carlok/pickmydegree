@@ -6,7 +6,8 @@
         "sound_on": "Sound on",
         "sound_off": "Sound off",
         "confirm_leave": "Leave this game? Your progress will be lost.",
-        "switch_language": "Switch language"
+        "switch_language": "Switch language",
+        "confirm_replace": "Replace the current game with the one in the file?"
     },
     "menu": {
         "aria_label": "Menu",
@@ -52,7 +53,11 @@
         "subtitle": "Discover your ideal university degree through a tournament of choices.",
         "data_source": "The list includes all first-cycle and single-cycle (direct full) degree programmes from {politoLink} and {unitoLink}. Second-cycle degrees (Master’s / Lauree magistrali) are not included, as the app is designed for final-year high school students.",
         "data_academic_year": "The list is updated to the academic year 2026–27.",
-        "start": "Start Journey"
+        "start": "Start Journey",
+        "resume": "Resume game",
+        "export": "Save game to a file",
+        "import": "Load a saved game",
+        "save_note": "Progress stays in this browser. Save a file to keep it or to move it to another device."
     },
     "rules": {
         "title": "How to Play",
@@ -150,7 +155,8 @@
     "errors": {
         "keep_at_least_two": "Keep at least 2 degrees.",
         "something_wrong": "Something went wrong. Try refreshing the page.",
-        "refresh": "Refresh the page"
+        "refresh": "Refresh the page",
+        "import_failed": "That file does not contain a game that can be loaded."
     },
     "universities": {
         "polito": "Politecnico di Torino",

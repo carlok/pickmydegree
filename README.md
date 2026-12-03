@@ -51,6 +51,8 @@ Progress is stored in the browser (localStorage, key `pick-my-degree-v1`) as deg
 1. **In the app:** when a game was left in progress (via Home), the Welcome screen shows **“Reset saved progress”**. It asks for confirmation, then clears the game.
 2. **In the browser console:** run `localStorage.removeItem('pick-my-degree-v1')` and refresh.
 
+**Resume and save files.** Leaving a game via the title, Home or Donate keeps it: the Welcome screen offers **“Resume game”**. Browser storage is per browser and can be cleared (private windows, “clear site data”, and Safari may remove it for sites not visited for a while), so **“Save game to a file”** downloads the game as a small JSON file (ids only) and **“Load a saved game”** restores it, on this or another device. Files are validated like any saved state and a bad one changes nothing.
+
 The language choice (`pick-my-degree-locale`) and the sound setting (`pick-my-degree-sound`) are kept separately.
 
 ## Architecture
