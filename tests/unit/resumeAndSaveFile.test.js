@@ -118,6 +118,12 @@ describe('saved-game file', () => {
     expect(JSON.stringify(data).length).toBeLessThan(20 * 1024);
   });
 
+  it('a file saved while still on a game screen records that screen', () => {
+    engine.startNewGame();
+    engine.completeCategories(); // Phase 1, nothing removed yet
+    expect(file().game.resumePhase).toBe('phase1');
+  });
+
   it('a file written mid-game restores that game on a clean browser', () => {
     playTo(6);
     engine.resolvePhase2Match(state().currentMatch.a.id);

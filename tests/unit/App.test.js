@@ -2,7 +2,7 @@
  * Unit tests for App: header, phase routing, menu, donate/home from menu.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import App from '../../src/App.vue';
 import { useGameEngine } from '../../src/composables/useGameEngine';
@@ -134,5 +134,61 @@ describe('App', () => {
     await wrapper.vm.$nextTick();
     expect(document.documentElement.lang).toBe(i18n.global.locale.value);
     expect(localStorage.getItem('pick-my-degree-locale')).toBe(i18n.global.locale.value);
+  });
+
+  describe('menu save and load', () => {
+    async function pick(wrapper, content) {
+      const input = wrapper.find('#menuOffcanvas input[type="file"]');
+      Object.defineProperty(input.element, 'files', {
+        value: [{ size: content.length, text: () => Promise.resolve(content) }],
+        configurable: true,
+      });
+      await input.trigger('change');
+      await flushPromises();
+    }
+
+    it('always shows both buttons; Save is disabled until there is a game', () => {
+      const wrapper = mountApp();
+      expect(wrapper.find('.menu-load-btn').attributes('disabled')).toBeUndefined();
+      expect(wrapper.find('.menu-save-btn').attributes('disabled')).toBeDefined();
+    });
+
+    it('Save downloads the game from any screen, mid-game included', async () => {
+      const engine = useGameEngine();
+      engine.startNewGame();
+      engine.completeCategories();
+      useDataStore().save({ phase: 'invalid' }); // so init() does not overwrite state
+      const wrapper = mountApp();
+      expect(engine.state.value.phase).toBe('phase1');
+      const createURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      await wrapper.find('.menu-save-btn').trigger('click');
+      expect(click).toHaveBeenCalledOnce();
+      const blob = createURL.mock.calls[0][0];
+      expect(JSON.parse(await blob.text()).game.resumePhase).toBe('phase1');
+      createURL.mockRestore();
+      click.mockRestore();
+    });
+
+    it('Load restores a game and Save/Load keep working afterwards', async () => {
+      const engine = useGameEngine();
+      engine.startNewGame();
+      engine.completeCategories();
+      const content = JSON.stringify(engine.exportGame());
+      engine.resetGame();
+      const wrapper = mountApp();
+      await pick(wrapper, content);
+      expect(engine.state.value.phase).toBe('phase1');
+      expect(mockOffcanvasInstance.hide).toHaveBeenCalled();
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find('.menu-save-btn').attributes('disabled')).toBeUndefined();
+    });
+
+    it('Load reports a bad file inside the menu and changes nothing', async () => {
+      const wrapper = mountApp();
+      await pick(wrapper, 'not json');
+      expect(wrapper.find('#menuOffcanvas [role="alert"]').text()).toContain('does not contain a game');
+      expect(useGameEngine().state.value.phase).toBe('welcome');
+    });
   });
 });

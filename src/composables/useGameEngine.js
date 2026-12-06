@@ -96,6 +96,8 @@ const uniqueById = (degrees) => [...new Map(degrees.map((d) => [d.id, d])).value
 /** The screen a saved game was left on; worked out from its contents for saves that didn't record it. */
 function resumePhaseFor(s) {
     if (s.survivingDegrees.length === 0 && !s.winner) return null;
+    // Still on a game screen (e.g. saving from the menu mid-game): that is the screen.
+    if (RESUMABLE_PHASES.includes(s.phase)) return s.phase;
     if (RESUMABLE_PHASES.includes(s.resumePhase)) return s.resumePhase;
     if (s.winner) return 'results';
     if (s.bracketTotal > 0) return 'phase3-bracket';

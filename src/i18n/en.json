@@ -19,7 +19,10 @@
         "thanks_to": "Thanks to",
         "thanks_rossella": "Rossella",
         "thanks_vittorio": "Vittorio",
-        "thanks_and": "and"
+        "thanks_and": "and",
+        "save": "Save to file",
+        "load": "Load from file",
+        "nothing_to_save": "No game to save yet. You can still load one from a file."
     },
     "footer": {
         "copyright_prefix": "© 2026 Pick My Degree · ",

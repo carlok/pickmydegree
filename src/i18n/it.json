@@ -19,7 +19,10 @@
         "thanks_to": "Grazie a",
         "thanks_rossella": "Rossella",
         "thanks_vittorio": "Vittorio",
-        "thanks_and": "e"
+        "thanks_and": "e",
+        "save": "Salva su file",
+        "load": "Carica da file",
+        "nothing_to_save": "Nessuna partita da salvare. Puoi comunque caricarne una da file."
     },
     "footer": {
         "copyright_prefix": "© 2026 Pick My Degree · ",

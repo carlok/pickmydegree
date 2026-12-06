@@ -3,20 +3,21 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useGameEngine } from '../composables/useGameEngine';
 import { useSound } from '../composables/useSound';
+import { useSaveFile } from '../composables/useSaveFile';
 
 const { t } = useI18n();
-const { state, goToRules, goToDonate, resetGame, resumablePhase, resumeGame, exportGame, importGame } = useGameEngine();
+const { state, goToRules, goToDonate, resetGame, resumeGame } = useGameEngine();
+const { canSave, saveToFile, loadFromFile } = useSaveFile();
 const { playSuccess, playTap } = useSound();
 
 // A game left via "Home" is still saved; offer to throw it away only when there is one.
 const hasSavedGame = computed(() => state.value.survivingDegrees.length > 0);
 
-const canResume = computed(() => resumablePhase() !== null);
+// Anything that can be saved can also be resumed.
+const canResume = canSave;
 
 const fileInput = ref(null);
 const errorKey = ref(null);
-// A saved game is a few KB; anything much bigger is not one.
-const MAX_FILE_BYTES = 200 * 1024;
 
 const handleResume = () => {
   playSuccess();
@@ -24,16 +25,7 @@ const handleResume = () => {
 };
 
 const handleExport = () => {
-  const data = exportGame();
-  if (!data) return;
-  playTap();
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `pick-my-degree-${data.exportedAt.slice(0, 10)}.json`;
-  a.click();
-  // Some browsers start the download asynchronously; revoking right away can cancel it.
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  if (saveToFile()) playTap();
 };
 
 const chooseFile = () => {
@@ -47,15 +39,8 @@ const handleImport = async (event) => {
   input.value = ''; // so choosing the same file again fires "change"
   if (!file) return;
   errorKey.value = null;
-  let data = null;
-  try {
-    if (file.size <= MAX_FILE_BYTES) data = JSON.parse(await file.text());
-  } catch {
-    // Not JSON: reported below
-  }
-  if (data && canResume.value && !window.confirm(t('common.confirm_replace'))) return;
-  const result = importGame(data);
-  if (!result.success) errorKey.value = result.messageKey;
+  const result = await loadFromFile(file);
+  if (!result.success && !result.cancelled) errorKey.value = result.messageKey;
 };
 
 const handleReset = () => {
